@@ -91,9 +91,9 @@ public class ClientHandler implements Runnable {
                 typing = false;
                 System.out.println("Result: " + message.payload());
             }
-            case PLAYERS -> System.out.println("Players: " + message.payload());
+            case PLAYERS -> printReadyState(message.payload());
             case COUNTDOWN -> System.out.println("Starting in " + message.payload() + "...");
-            case END -> System.out.println("Game over: " + message.payload());
+            case END -> printPlayersResult(message.payload());
             case ERROR -> System.out.println("Error: " + message.payload());
             case OK -> System.out.println("OK " + message.payload());
             default -> System.out.println(message.serialize());
@@ -155,6 +155,26 @@ public class ClientHandler implements Runnable {
         try {
             io.close();
         } catch (IOException ignored) {
+        }
+    }
+
+    private void printPlayersResult(String payload){
+        System.out.println("===== Game Over =====");
+        String[] entries = payload.split(",");
+        for (int i = 0; i < entries.length; i++) {
+            String[] p = entries[i].split(":");
+            System.out.printf("%d. %-16s %6s WPM  %6s%% Accuracy%n", i + 1, p[0], p[1], p[2]);
+        }
+    }
+
+    private void printReadyState(String payload){
+        System.out.println("===== Players =====");
+        if (payload.isEmpty()) {
+            return;
+        }
+        for (String entry : payload.split(",")) {
+            String[] p = entry.split(":");
+            System.out.println(p[0] + " : " + (p[1].equals("1") ? "ready" : "not ready"));
         }
     }
 }

@@ -25,7 +25,7 @@ public class ServerGame {
     }
 
     public static Message resultMessage(double wpm, double accuracy, long timeMs) {
-        return Message.of(RESULT, fmt(wpm) + " " + fmt(accuracy) + " " + timeMs);
+        return Message.of(RESULT, "WPM : " + fmt(wpm) + " Accuracy : " + fmt(accuracy) + "% Time(second) : " + timeMs/1000);
     }
 
     private static String fmt(double value) {
@@ -85,11 +85,12 @@ public class ServerGame {
             return;
         }
         broadcastPlayers();
+        startCountdown();
         checkEnd();
     }
 
     private void startCountdown() {
-        if (game.getState() == Game.State.LOBBY && game.hasReady()) {
+        if (game.getState() == Game.State.LOBBY && game.allReady()) {
             game.setState(Game.State.COUNTDOWN);
             Thread thread = new Thread(this::runCountdown);
             thread.setDaemon(true);
@@ -100,7 +101,16 @@ public class ServerGame {
     private void runCountdown() {
         try {
             for (int i = countdown; i > 0; i--) {
-                broadcast(Message.of(COUNTDOWN, String.valueOf(i)));
+                synchronized (this) {
+                    if (game.getState() != Game.State.COUNTDOWN) {
+                        return;
+                    }
+                    if (!game.allReady()) {
+                        cancelCountdown();
+                        return;
+                    }
+                    broadcast(Message.of(COUNTDOWN, String.valueOf(i)));
+                }
                 Thread.sleep(1000);
             }
         } catch (InterruptedException e) {
@@ -110,9 +120,8 @@ public class ServerGame {
             if (game.getState() != Game.State.COUNTDOWN) {
                 return;
             }
-            if (!game.hasReady()) {
-                game.reset();
-                broadcastPlayers();
+            if (!game.allReady()) {
+                cancelCountdown();
                 return;
             }
             game.start(Text.random());
@@ -125,6 +134,11 @@ public class ServerGame {
         }
     }
 
+    private void cancelCountdown() {
+        game.setState(Game.State.LOBBY);
+        broadcast(Message.of(ERROR, "countdown cancelled: not everyone is ready"));
+        broadcastPlayers();
+    }
     private void checkEnd() {
         if (game.roundOver()) {
             String board = game.scoreboard().stream()
