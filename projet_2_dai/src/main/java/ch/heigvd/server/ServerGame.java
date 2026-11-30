@@ -1,5 +1,153 @@
 package ch.heigvd.server;
 
+import ch.heigvd.model.Game;
+import ch.heigvd.model.Player;
+import ch.heigvd.model.Text;
+import ch.heigvd.protocol.Message;
+
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import static ch.heigvd.protocol.Message.Type.*;
+
 public class ServerGame {
-    
+
+    private final Game game = new Game();
+    private final Map<ServerHandler, Player> handlers = new LinkedHashMap<>();
+    private final int maxPlayers;
+    private final int countdown;
+
+    public ServerGame(int maxPlayers, int countdown) {
+        this.maxPlayers = maxPlayers;
+        this.countdown = countdown;
+    }
+
+    public static Message resultMessage(double wpm, double accuracy, long timeMs) {
+        return Message.of(RESULT, fmt(wpm) + " " + fmt(accuracy) + " " + timeMs);
+    }
+
+    private static String fmt(double value) {
+        return String.format(Locale.ROOT, "%.1f", value);
+    }
+
+    public synchronized boolean join(ServerHandler handler, Player player) {
+        if (!game.addPlayer(player, maxPlayers)) {
+            return false;
+        }
+        handlers.put(handler, player);
+        handler.send(Message.of(OK));
+        broadcastPlayers();
+        return true;
+    }
+
+    public synchronized boolean canTrain(ServerHandler handler) {
+        Player player = handlers.get(handler);
+        return player == null || (!player.isReady() && !player.isPlaying());
+    }
+
+    public synchronized void ready(ServerHandler handler) {
+        Player player = handlers.get(handler);
+        if (player == null) {
+            handler.send(Message.of(ERROR, "join first"));
+            return;
+        }
+        if (game.getState() == Game.State.RUNNING) {
+            handler.send(Message.of(ERROR, "round in progress"));
+            return;
+        }
+        player.setReady(true);
+        broadcastPlayers();
+        startCountdown();
+    }
+
+    public synchronized void submit(ServerHandler handler, String typed) {
+        Player player = handlers.get(handler);
+        if (player == null || !game.submit(player, typed)) {
+            handler.send(Message.of(ERROR, "nothing to submit"));
+            return;
+        }
+        handler.send(resultMessage(player.getWpm(), player.getAccuracy(), player.getTimeMs()));
+        checkEnd();
+    }
+
+    public synchronized void leave(ServerHandler handler) {
+        Player player = handlers.remove(handler);
+        if (player == null) {
+            return;
+        }
+        game.removePlayer(player);
+        if (handlers.isEmpty()) {
+            if (game.getState() != Game.State.COUNTDOWN) {
+                game.reset();
+            }
+            return;
+        }
+        broadcastPlayers();
+        checkEnd();
+    }
+
+    private void startCountdown() {
+        if (game.getState() == Game.State.LOBBY && game.hasReady()) {
+            game.setState(Game.State.COUNTDOWN);
+            Thread thread = new Thread(this::runCountdown);
+            thread.setDaemon(true);
+            thread.start();
+        }
+    }
+
+    private void runCountdown() {
+        try {
+            for (int i = countdown; i > 0; i--) {
+                broadcast(Message.of(COUNTDOWN, String.valueOf(i)));
+                Thread.sleep(1000);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        synchronized (this) {
+            if (game.getState() != Game.State.COUNTDOWN) {
+                return;
+            }
+            if (!game.hasReady()) {
+                game.reset();
+                broadcastPlayers();
+                return;
+            }
+            game.start(Text.random());
+            Message start = Message.of(START, game.getText().getContent());
+            for (Map.Entry<ServerHandler, Player> entry : handlers.entrySet()) {
+                if (entry.getValue().isPlaying()) {
+                    entry.getKey().send(start);
+                }
+            }
+        }
+    }
+
+    private void checkEnd() {
+        if (game.roundOver()) {
+            String board = game.scoreboard().stream()
+                    .map(p -> p.getName() + ":" + fmt(p.getWpm()) + ":" + fmt(p.getAccuracy()))
+                    .collect(Collectors.joining(","));
+            if (!board.isEmpty()) {
+                broadcast(Message.of(END, board));
+            }
+            game.reset();
+            broadcastPlayers();
+        }
+    }
+
+    private void broadcastPlayers() {
+        String payload = game.getPlayers().stream()
+                .map(p -> p.getName() + ":" + (p.isReady() ? 1 : 0))
+                .collect(Collectors.joining(","));
+        broadcast(Message.of(PLAYERS, payload));
+    }
+
+    private synchronized void broadcast(Message message) {
+        for (ServerHandler handler : handlers.keySet()) {
+            handler.send(message);
+        }
+    }
 }
