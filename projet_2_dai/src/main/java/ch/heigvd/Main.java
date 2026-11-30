@@ -1,12 +1,12 @@
 package ch.heigvd;
 
-import ch.heigvd.client.ClientConnexion;
+import java.util.concurrent.Callable;
+
+import ch.heigvd.client.ClientConnection;
 import ch.heigvd.server.ServerConnexion;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
-
-import java.util.concurrent.Callable;
 
 @Command(name = "typerace", mixinStandardHelpOptions = true, version = "1.0",
         description = "Typing race: use -s to start the server, otherwise a client is started")
@@ -40,7 +40,7 @@ public class Main implements Callable<Integer> {
             System.err.println("Missing option: --name (-n) is required in client mode");
             return 2;
         }
-        new ClientConnexion(host, port, name).start();
+        new ClientConnection(host, port, name).start();
         return 0;
     }
 
