@@ -113,17 +113,17 @@ docker network create typingrace-net
 ### 2. Start the server
  
 ```bash
-docker run -d --rm \
+docker run  --rm \
   --name typingrace-server \
   --network typingrace-net \
   -p 1234:1234 \
-  ghcr.io/yriiix/typingrace:latest
+  ghcr.io/yriiix/typingrace:latest -s
 ```
  
 The server listens on port 1234 by default. With other options, for example port 5000, 4 players at most and a 5 second countdown:
  
 ```bash
-docker run -d --rm --name typingrace-server --network typingrace-net \
+docker run  --rm --name typingrace-server --network typingrace-net \
   -p 5000:5000 ghcr.io/yriiix/typingrace:latest -s -p 5000 -m 4 -c 5
 ```
  
