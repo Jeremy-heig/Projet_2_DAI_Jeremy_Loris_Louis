@@ -28,7 +28,7 @@ Several players connect to a server, each with a name. When everybody is ready, 
  
 ## Protocol specification
  
-The full application protocol (transport, port, messages, errors, diagrams) is described in [PROTOCOL.md](PROTOCOL.md).
+The full application protocol (transport, port, messages, errors, diagrams) is described in [protocol.md](protocol.md).
  
 ## Dependencies
  
@@ -69,7 +69,10 @@ Example:
  
 ```text
 > help
-<help text>
+Ready: puts you in the queue to play the game , you have to wait for other players to get ready !
+Training: puts you in training mode where you can practise !
+Quit: allows you to quit the Typing race app !
+Help: command to explain the other commands (you are currently using it :))
 > ready
 OK
 3...
