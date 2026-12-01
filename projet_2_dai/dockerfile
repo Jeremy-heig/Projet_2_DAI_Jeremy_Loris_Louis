@@ -1,0 +1,9 @@
+FROM eclipse-temurin:25-jre
+
+EXPOSE 1234
+
+WORKDIR /app
+
+ENTRYPOINT ["java", "-jar", "/app/projet_2_dai-1.0-SNAPSHOT.jar", "-s"]
+
+COPY target/projet_2_dai-1.0-SNAPSHOT.jar /app
