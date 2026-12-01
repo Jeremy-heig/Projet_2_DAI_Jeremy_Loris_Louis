@@ -55,6 +55,8 @@ The same jar starts the server (with `-s`) or the client (with `-n <name>`).
 ## Using the REPL
  
 The client provides a **REPL (Read-Eval-Print Loop)**: you type commands and read the answers without leaving the application.
+
+note : These command are for Linux/MacOS (bash) users , if you want to use these commands on Windows (Powershell) replace the / by `
  
 | Command | Description |
 |---|---|
@@ -67,7 +69,7 @@ Example:
  
 ```text
 > help
-Commands: ready | training | quit | help
+<help text>
 > ready
 OK
 3...
@@ -84,7 +86,7 @@ Requirements: Git and a JDK 21 (needed only to build).
 git clone https://github.com/Jeremy-heig/Projet_2_DAI_Jeremy_Loris_Louis.git
 cd Projet_2_DAI_Jeremy_Loris_Louis/projet_2_dai
 ./mvnw clean package
-docker build -t ghcr.io/<github-username>/typingrace:latest .
+docker build -t ghcr.io/yriiix/typingrace:latest .
 ```
  
 ## Publish the image on GitHub Container Registry
@@ -99,7 +101,8 @@ docker push ghcr.io/<github-username>/typingrace:latest
 3. On GitHub, open your profile, then **Packages**, then `typingrace`, then **Package settings**, and set the visibility to **Public**.
 ## Run with Docker
  
-The only requirement is **Docker**. The image is public, so there is nothing to clone or build.
+The only requirement is **Docker**. The image is public, so there is nothing to clone or build. 
+
  
 ### 1. Create a network (once)
  
@@ -150,5 +153,6 @@ docker stop typingrace-server
  
 ## Sources and AI usage
  
-We mainly used the DAI cours, but also used personal knowledge and AI to help understand some things.
+We mainly used the DAI course, but also used AI to understand the way to program some concepts (for the TCP part , for instance how to use a volatile variable)
+We also used AI to format the Readme and for the tests.
  
