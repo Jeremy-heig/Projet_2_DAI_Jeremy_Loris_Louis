@@ -143,7 +143,6 @@ public class ClientHandler implements Runnable {
     }
 
     private void printHelp() {
-        //System.out.println("Commands: ready | training | quit | help");
         System.out.println("Ready: puts you in the queue to play the game , you have to wait for other players to get ready !");
         System.out.println("Training: puts you in training mode where you can practise !");
         System.out.println("Quit: allows you to quit the Typing race app !");
