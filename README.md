@@ -117,14 +117,14 @@ docker run -d --rm \
   --name typingrace-server \
   --network typingrace-net \
   -p 1234:1234 \
-  ghcr.io/<github-username>/typingrace:latest
+  ghcr.io/yriiix/typingrace:latest
 ```
  
 The server listens on port 1234 by default. With other options, for example port 5000, 4 players at most and a 5 second countdown:
  
 ```bash
 docker run -d --rm --name typingrace-server --network typingrace-net \
-  -p 5000:5000 ghcr.io/<github-username>/typingrace:latest -s -p 5000 -m 4 -c 5
+  -p 5000:5000 ghcr.io/yriiix/typingrace:latest -s -p 5000 -m 4 -c 5
 ```
  
 ### 3. Start a client
@@ -134,7 +134,7 @@ In a new terminal, for each player:
 ```bash
 docker run -it --rm \
   --network typingrace-net \
-  ghcr.io/<github-username>/typingrace:latest -H typingrace-server -n <name>
+  ghcr.io/yriiix/typingrace:latest -H typingrace-server -n <name>
 ```
  
 Use `-p <port>` if the server does not use port 1234. `-it` is required for the interactive REPL.
