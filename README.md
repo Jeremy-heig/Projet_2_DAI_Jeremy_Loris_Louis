@@ -67,7 +67,7 @@ Example:
  
 ```text
 > help
-<help text>
+Commands: ready | training | quit | help
 > ready
 OK
 3...
