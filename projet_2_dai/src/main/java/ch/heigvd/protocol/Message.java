@@ -1,7 +1,6 @@
 package ch.heigvd.protocol;
 
 public record Message(Type type, String payload) {
-    //peut etre que on pourra en retirer certains mais jpense que c les plus utiles
     public enum Type {
         JOIN, READY, TRAINING, SUBMIT, QUIT,
         OK, ERROR, PLAYERS, COUNTDOWN, START, RESULT, END

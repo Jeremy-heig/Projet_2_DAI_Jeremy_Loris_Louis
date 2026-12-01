@@ -12,6 +12,8 @@ import java.util.stream.Collectors;
 
 import static ch.heigvd.protocol.Message.Type.*;
 
+
+
 public class ServerGame {
 
     private final Game game = new Game();
@@ -20,12 +22,12 @@ public class ServerGame {
     private final int countdown;
 
     public ServerGame(int maxPlayers, int countdown) {
-        this.maxPlayers = maxPlayers;
-        this.countdown = countdown;
+        this.maxPlayers = maxPlayers; // max nb of players
+        this.countdown = countdown; // duration of the countdown, in seconds
     }
 
     public static Message resultMessage(double wpm, double accuracy, long timeMs) {
-        return Message.of(RESULT, "WPM : " + fmt(wpm) + " Accuracy : " + fmt(accuracy) + "% Time(second) : " + timeMs/1000);
+        return Message.of(RESULT, "WPM : " + fmt(wpm) + " Accuracy : " + fmt(accuracy) + "% Time(second) : " + fmt(timeMs/1000.0));
     }
 
     private static String fmt(double value) {
@@ -49,6 +51,7 @@ public class ServerGame {
 
     public synchronized void ready(ServerHandler handler) {
         Player player = handlers.get(handler);
+        //this should never happen since we changed the way people join the game (in command line)
         if (player == null) {
             handler.send(Message.of(ERROR, "join first"));
             return;
@@ -156,7 +159,13 @@ public class ServerGame {
         String payload = game.getPlayers().stream()
                 .map(p -> p.getName() + ":" + (p.isReady() ? 1 : 0))
                 .collect(Collectors.joining(","));
-        broadcast(Message.of(PLAYERS, payload));
+        Message message = Message.of(PLAYERS, payload);
+        boolean running = game.getState() == Game.State.RUNNING;
+        for (Map.Entry<ServerHandler, Player> entry : handlers.entrySet()) {
+            if (!running || !entry.getValue().isPlaying()) {
+                entry.getKey().send(message);
+            }
+        }
     }
 
     private synchronized void broadcast(Message message) {

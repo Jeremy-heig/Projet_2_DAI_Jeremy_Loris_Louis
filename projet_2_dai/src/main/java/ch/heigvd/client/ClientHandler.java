@@ -7,16 +7,9 @@ import java.net.Socket;
 
 import ch.heigvd.protocol.IOHelper;
 import ch.heigvd.protocol.Message;
-import static ch.heigvd.protocol.Message.Type.COUNTDOWN;
-import static ch.heigvd.protocol.Message.Type.END;
-import static ch.heigvd.protocol.Message.Type.ERROR;
 import static ch.heigvd.protocol.Message.Type.JOIN;
-import static ch.heigvd.protocol.Message.Type.OK;
-import static ch.heigvd.protocol.Message.Type.PLAYERS;
 import static ch.heigvd.protocol.Message.Type.QUIT;
 import static ch.heigvd.protocol.Message.Type.READY;
-import static ch.heigvd.protocol.Message.Type.RESULT;
-import static ch.heigvd.protocol.Message.Type.START;
 import static ch.heigvd.protocol.Message.Type.SUBMIT;
 import static ch.heigvd.protocol.Message.Type.TRAINING;
 
@@ -25,8 +18,9 @@ public class ClientHandler implements Runnable {
 
     private final IOHelper io;
 
-    // true apres un START : la prochaine ligne tapee est le texte a soumettre
+    
     private volatile boolean typing;
+    private volatile boolean closing;
     private final String name;
 
     public ClientHandler(Socket socket, String name) throws IOException {
@@ -36,14 +30,15 @@ public class ClientHandler implements Runnable {
 
     @Override
     public void run() {
-        // Thread qui ecoute le serveur en continu
+        
         Thread listener = new Thread(this::listen, "server-listener");
         listener.setDaemon(true);
         listener.start();
 
-        // Thread principal : lit le clavier et envoie les messages
+        
         try (BufferedReader keyboard = new BufferedReader(new InputStreamReader(System.in))) {
-            printHelp();
+            send(Message.of(JOIN, name));
+            System.out.println("Commands: ready | training | quit | help");
             String line;
             while (!io.isClosed() && (line = keyboard.readLine()) != null) {
                 if (!handleInput(line.trim())) {
@@ -56,7 +51,7 @@ public class ClientHandler implements Runnable {
         }
     }
 
-    // ---------- Reception (serveur -> client) ----------
+    
 
     private void listen() {
         try {
@@ -69,13 +64,15 @@ public class ClientHandler implements Runnable {
                     continue;
                 }
                 if (message == null) {
-                    break; // le serveur a ferme la connexion
+                    break; 
                 }
                 display(message);
             }
         } catch (IOException ignored) {
         } finally {
-            System.out.println("[client] connection closed by server (press Enter to exit)");
+            if (!closing) {
+                System.out.println("[client] connection closed by server (press Enter to exit)");
+            }
             close();
         }
     }
@@ -95,19 +92,19 @@ public class ClientHandler implements Runnable {
             case COUNTDOWN -> System.out.println("Starting in " + message.payload() + "...");
             case END -> printPlayersResult(message.payload());
             case ERROR -> System.out.println("Error: " + message.payload());
-            case OK -> System.out.println("OK " + message.payload());
+            case OK -> System.out.println("Connected as :  " + name);
             default -> System.out.println(message.serialize());
         }
     }
 
-    // ---------- Envoi (client -> serveur) ----------
+    
 
     private boolean handleInput(String line) {
         if (line.isEmpty()) {
             return true;
         }
 
-        // Apres un START, la ligne tapee est le texte a soumettre
+        
         if (typing) {
             typing = false;
             return send(Message.of(SUBMIT, line));
@@ -115,12 +112,9 @@ public class ClientHandler implements Runnable {
 
         String[] parts = line.split(" ", 2);
         String command = parts[0].toLowerCase();
-        String arguments = parts.length > 1 ? parts[1] : "";
+        
 
         switch (command) {
-            case "join" -> {
-                return send(Message.of(JOIN, arguments));
-            }
             case "ready" -> {
                 return send(Message.of(READY));
             }
@@ -128,6 +122,7 @@ public class ClientHandler implements Runnable {
                 return send(Message.of(TRAINING));
             }
             case "quit" -> {
+                closing = true;
                 send(Message.of(QUIT));
                 return false;
             }
@@ -148,10 +143,15 @@ public class ClientHandler implements Runnable {
     }
 
     private void printHelp() {
-        System.out.println("Commands: join <name> | ready | training | quit | help");
+        //System.out.println("Commands: ready | training | quit | help");
+        System.out.println("Ready: puts you in the queue to play the game , you have to wait for other players to get ready !");
+        System.out.println("Training: puts you in training mode where you can practise !");
+        System.out.println("Quit: allows you to quit the Typing race app !");
+        System.out.println("Help: command to explain the other commands (you are currently using it :))");
     }
 
     private void close() {
+        closing = true;
         try {
             io.close();
         } catch (IOException ignored) {
