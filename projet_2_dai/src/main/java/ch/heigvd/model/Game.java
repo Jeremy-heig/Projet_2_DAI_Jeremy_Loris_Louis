@@ -48,6 +48,10 @@ public class Game {
         return players.values().stream().anyMatch(Player::isReady);
     }
 
+    public boolean allReady() {
+        return !players.isEmpty() && players.values().stream().allMatch(Player::isReady);
+    }
+
     public void start(Text text) {
         this.text = text;
         this.startMillis = System.currentTimeMillis();

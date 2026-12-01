@@ -36,7 +36,7 @@ public class Text {
         int total = Math.max(content.length(), typed.length());
         return total == 0 ? 0 : 100.0 * matches(typed) / total;
     }
-
+    //on considere que en moyenne un mot fait 5 lettres pour calculer le wpm
     public double wpm(String typed, long elapsedMs) {
         return (matches(typed) / 5.0) / (Math.max(elapsedMs, 1) / 60000.0); //60000 cest le nb de ms dans une min si jms
     }

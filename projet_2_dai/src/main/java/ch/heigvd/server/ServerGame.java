@@ -12,6 +12,8 @@ import java.util.stream.Collectors;
 
 import static ch.heigvd.protocol.Message.Type.*;
 
+
+
 public class ServerGame {
 
     private final Game game = new Game();
@@ -20,12 +22,12 @@ public class ServerGame {
     private final int countdown;
 
     public ServerGame(int maxPlayers, int countdown) {
-        this.maxPlayers = maxPlayers;
-        this.countdown = countdown;
+        this.maxPlayers = maxPlayers; // max nb of players
+        this.countdown = countdown; // duration of the countdown, in seconds
     }
 
     public static Message resultMessage(double wpm, double accuracy, long timeMs) {
-        return Message.of(RESULT, fmt(wpm) + " " + fmt(accuracy) + " " + timeMs);
+        return Message.of(RESULT, "WPM : " + fmt(wpm) + " Accuracy : " + fmt(accuracy) + "% Time(second) : " + fmt(timeMs/1000.0));
     }
 
     private static String fmt(double value) {
@@ -49,6 +51,7 @@ public class ServerGame {
 
     public synchronized void ready(ServerHandler handler) {
         Player player = handlers.get(handler);
+        //this should never happen since we changed the way people join the game (in command line)
         if (player == null) {
             handler.send(Message.of(ERROR, "join first"));
             return;
@@ -85,11 +88,12 @@ public class ServerGame {
             return;
         }
         broadcastPlayers();
+        startCountdown();
         checkEnd();
     }
 
     private void startCountdown() {
-        if (game.getState() == Game.State.LOBBY && game.hasReady()) {
+        if (game.getState() == Game.State.LOBBY && game.allReady()) {
             game.setState(Game.State.COUNTDOWN);
             Thread thread = new Thread(this::runCountdown);
             thread.setDaemon(true);
@@ -100,7 +104,16 @@ public class ServerGame {
     private void runCountdown() {
         try {
             for (int i = countdown; i > 0; i--) {
-                broadcast(Message.of(COUNTDOWN, String.valueOf(i)));
+                synchronized (this) {
+                    if (game.getState() != Game.State.COUNTDOWN) {
+                        return;
+                    }
+                    if (!game.allReady()) {
+                        cancelCountdown();
+                        return;
+                    }
+                    broadcast(Message.of(COUNTDOWN, String.valueOf(i)));
+                }
                 Thread.sleep(1000);
             }
         } catch (InterruptedException e) {
@@ -110,9 +123,8 @@ public class ServerGame {
             if (game.getState() != Game.State.COUNTDOWN) {
                 return;
             }
-            if (!game.hasReady()) {
-                game.reset();
-                broadcastPlayers();
+            if (!game.allReady()) {
+                cancelCountdown();
                 return;
             }
             game.start(Text.random());
@@ -125,6 +137,11 @@ public class ServerGame {
         }
     }
 
+    private void cancelCountdown() {
+        game.setState(Game.State.LOBBY);
+        broadcast(Message.of(ERROR, "countdown cancelled: not everyone is ready"));
+        broadcastPlayers();
+    }
     private void checkEnd() {
         if (game.roundOver()) {
             String board = game.scoreboard().stream()
@@ -142,7 +159,13 @@ public class ServerGame {
         String payload = game.getPlayers().stream()
                 .map(p -> p.getName() + ":" + (p.isReady() ? 1 : 0))
                 .collect(Collectors.joining(","));
-        broadcast(Message.of(PLAYERS, payload));
+        Message message = Message.of(PLAYERS, payload);
+        boolean running = game.getState() == Game.State.RUNNING;
+        for (Map.Entry<ServerHandler, Player> entry : handlers.entrySet()) {
+            if (!running || !entry.getValue().isPlaying()) {
+                entry.getKey().send(message);
+            }
+        }
     }
 
     private synchronized void broadcast(Message message) {
